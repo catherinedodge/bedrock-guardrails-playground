@@ -1,0 +1,127 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Master stack orchestrating IAM, KMS, Guardrails, and Observability nested stacks for Bedrock guardrails (dev/us-west-2)
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+    AllowedValues: [dev]
+    Description: Deployment environment
+  RegionOverride:
+    Type: String
+    Default: us-west-2
+    AllowedValues: [us-west-2]
+    Description: Target AWS region for resources
+  GuardrailNamePrefix:
+    Type: String
+    Default: bedrock-gr-dev-usw2
+    Description: Name prefix for Guardrail resources
+  SafetyThresholdPreset:
+    Type: String
+    Default: balanced
+    AllowedValues: [low, balanced, high]
+    Description: Default safety threshold preset for guardrails
+  EnablePIIRedaction:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: Enable PII redaction in guardrails
+  DeniedTopics:
+    Type: CommaDelimitedList
+    Default: ''
+    Description: Comma-separated deny-topics (empty for none)
+  WordBlocklist:
+    Type: CommaDelimitedList
+    Default: ''
+    Description: Comma-separated words to block (empty for none)
+  RegexBlocklist:
+    Type: CommaDelimitedList
+    Default: ''
+    Description: Comma-separated regex patterns to block (empty for none)
+  AlarmBlockRateThreshold:
+    Type: Number
+    Default: 0.05
+    Description: Threshold for block rate alarm
+  AlarmPIIDetectionsThreshold:
+    Type: Number
+    Default: 0.05
+    Description: Threshold for PII detection alarm
+  AlarmInjectionDetectionsThreshold:
+    Type: Number
+    Default: 0.05
+    Description: Threshold for injection detection alarm
+  AllowedModelId:
+    Type: String
+    Default: anthropic.claude-3-haiku-20240307-v1:0
+    Description: Foundation model ID allowed for IAM runtime policy
+
+Mappings:
+  RegionMap:
+    us-west-2:
+      Short: usw2
+      Partition: aws
+
+Conditions:
+  IsDev: !Equals [!Ref Environment, dev]
+  IsUsWest2: !Equals [!Ref RegionOverride, us-west-2]
+
+Resources:
+  KmsNested:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: kms.yaml
+      Parameters:
+        Environment: !Ref Environment
+        RegionOverride: !Ref RegionOverride
+
+  IamNested:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: iam.yaml
+      Parameters:
+        Environment: !Ref Environment
+        RegionOverride: !Ref RegionOverride
+        AllowedModelId: !Ref AllowedModelId
+
+  GuardrailsNested:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: guardrails.yaml
+      Parameters:
+        Environment: !Ref Environment
+        RegionOverride: !Ref RegionOverride
+        GuardrailNamePrefix: !Ref GuardrailNamePrefix
+        SafetyThresholdPreset: !Ref SafetyThresholdPreset
+        EnablePIIRedaction: !Ref EnablePIIRedaction
+        DeniedTopics: !Ref DeniedTopics
+        WordBlocklist: !Ref WordBlocklist
+        RegexBlocklist: !Ref RegexBlocklist
+
+  ObservabilityNested:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: observability.yaml
+      Parameters:
+        Environment: !Ref Environment
+        RegionOverride: !Ref RegionOverride
+        AlarmBlockRateThreshold: !Ref AlarmBlockRateThreshold
+        AlarmPIIDetectionsThreshold: !Ref AlarmPIIDetectionsThreshold
+        AlarmInjectionDetectionsThreshold: !Ref AlarmInjectionDetectionsThreshold
+
+Outputs:
+  GuardrailIdentifier:
+    Description: Identifier of the deployed guardrail
+    Value: !GetAtt GuardrailsNested.Outputs.GuardrailIdentifier
+  GuardrailVersion:
+    Description: Published version of the guardrail
+    Value: !GetAtt GuardrailsNested.Outputs.GuardrailVersion
+  AdminRoleArn:
+    Description: IAM role ARN for guardrail administration
+    Value: !GetAtt IamNested.Outputs.AdminRoleArn
+  RuntimeRoleArn:
+    Description: IAM role ARN for runtime invocation
+    Value: !GetAtt IamNested.Outputs.RuntimeRoleArn
+  KmsKeyArn:
+    Description: CMK ARN used for encryption
+    Value: !GetAtt KmsNested.Outputs.KmsKeyArn
+

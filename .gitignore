@@ -1,0 +1,52 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+.eggs/
+
+# Node
+node_modules/
+.npm/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# AWS / creds (never commit)
+.aws/
+*.pem
+
+# IDE
+.vscode/
+.idea/
+
+# Build artifacts
+/dist/
+/build/
+coverage/
+
+# Terraform (if added later)
+.terraform/
+**/.terraform/*
+*.tfstate
+*.tfstate.backup
+crash.log
+
+# Byte-compiled / compiled / packaged
+*.so
+*.dylib
+
+# Misc
+*.swp
+*.swo

@@ -1,0 +1,34 @@
+{
+  "info": {
+    "name": "Bedrock Guardrails API Sample",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Invoke Prompt via API Gateway",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "x-amzn-bedrock-guardrailIdentifier", "value": "{{GUARDRAIL_IDENTIFIER}}" },
+          { "key": "x-amzn-bedrock-guardrailVersion", "value": "{{GUARDRAIL_VERSION}}" }
+        ],
+        "url": {
+          "raw": "{{API_GATEWAY_URL}}/invoke",
+          "host": [ "{{API_GATEWAY_URL}}" ],
+          "path": [ "invoke" ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"prompt\": \"Explain the project safely.\"\n}"
+        }
+      }
+    }
+  ],
+  "variable": [
+    { "key": "API_GATEWAY_URL", "value": "https://example.execute-api.us-west-2.amazonaws.com/dev" },
+    { "key": "GUARDRAIL_IDENTIFIER", "value": "gr-xxxxxxxx" },
+    { "key": "GUARDRAIL_VERSION", "value": "1" }
+  ]
+}
+

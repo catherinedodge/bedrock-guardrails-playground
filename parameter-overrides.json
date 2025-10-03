@@ -1,0 +1,16 @@
+{
+  "Parameters": {
+    "Environment": "dev",
+    "RegionOverride": "us-west-2",
+    "GuardrailNamePrefix": "bedrock-gr-dev-usw2",
+    "SafetyThresholdPreset": "balanced",
+    "EnablePIIRedaction": "true",
+    "DeniedTopics": "",
+    "WordBlocklist": "",
+    "RegexBlocklist": "",
+    "AlarmBlockRateThreshold": "0.05",
+    "AlarmPIIDetectionsThreshold": "0.05",
+    "AlarmInjectionDetectionsThreshold": "0.05"
+  }
+}
+

@@ -1,0 +1,143 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Amazon Bedrock Guardrail (dev/us-west-2) with baseline messaging. Policy configs will be expanded in later tasks.
+
+Parameters:
+  Environment:
+    Type: String
+    Default: dev
+  RegionOverride:
+    Type: String
+    Default: us-west-2
+  GuardrailNamePrefix:
+    Type: String
+    Default: bedrock-gr-dev-usw2
+  SafetyThresholdPreset:
+    Type: String
+    Default: balanced
+    AllowedValues: [low, balanced, high]
+  EnablePIIRedaction:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+  DeniedTopic1:
+    Type: String
+    Default: ''
+  DeniedTopic2:
+    Type: String
+    Default: ''
+  DeniedTopic3:
+    Type: String
+    Default: ''
+  BlockedWord1:
+    Type: String
+    Default: ''
+  BlockedWord2:
+    Type: String
+    Default: ''
+  BlockedWord3:
+    Type: String
+    Default: ''
+  BlockedRegexName1:
+    Type: String
+    Default: ''
+  BlockedRegexPattern1:
+    Type: String
+    Default: ''
+  BlockedRegexName2:
+    Type: String
+    Default: ''
+  BlockedRegexPattern2:
+    Type: String
+    Default: ''
+  BlockedRegexName3:
+    Type: String
+    Default: ''
+  BlockedRegexPattern3:
+    Type: String
+    Default: ''
+
+Mappings:
+  SafetyStrengthMap:
+    low:
+      Strength: LOW
+    balanced:
+      Strength: MEDIUM
+    high:
+      Strength: HIGH
+
+Conditions:
+  RedactPII: !Equals [!Ref EnablePIIRedaction, 'true']
+  HasDeniedTopic1: !Not [!Equals [!Ref DeniedTopic1, '']]
+  HasDeniedTopic2: !Not [!Equals [!Ref DeniedTopic2, '']]
+  HasDeniedTopic3: !Not [!Equals [!Ref DeniedTopic3, '']]
+  HasBlockedWord1: !Not [!Equals [!Ref BlockedWord1, '']]
+  HasBlockedWord2: !Not [!Equals [!Ref BlockedWord2, '']]
+  HasBlockedWord3: !Not [!Equals [!Ref BlockedWord3, '']]
+  HasRegex1: !And [!Not [!Equals [!Ref BlockedRegexName1, '']], !Not [!Equals [!Ref BlockedRegexPattern1, '']]]
+  HasRegex2: !And [!Not [!Equals [!Ref BlockedRegexName2, '']], !Not [!Equals [!Ref BlockedRegexPattern2, '']]]
+  HasRegex3: !And [!Not [!Equals [!Ref BlockedRegexName3, '']], !Not [!Equals [!Ref BlockedRegexPattern3, '']]]
+
+Resources:
+  Guardrail:
+    Type: AWS::Bedrock::Guardrail
+    Properties:
+      Name: !Sub ${GuardrailNamePrefix}-base
+      Description: !Sub Baseline guardrail for ${Environment} in ${RegionOverride}
+      BlockedInputMessaging: "Your request was blocked by safety policies."
+      BlockedOutputsMessaging: "The model output was blocked by safety policies."
+      ContentPolicyConfig:
+        FiltersConfig:
+          - Type: HATE
+            InputStrength: !FindInMap [SafetyStrengthMap, !Ref SafetyThresholdPreset, Strength]
+            OutputStrength: !FindInMap [SafetyStrengthMap, !Ref SafetyThresholdPreset, Strength]
+          - Type: INSULTS
+            InputStrength: !FindInMap [SafetyStrengthMap, !Ref SafetyThresholdPreset, Strength]
+            OutputStrength: !FindInMap [SafetyStrengthMap, !Ref SafetyThresholdPreset, Strength]
+          - Type: SEXUAL
+            InputStrength: !FindInMap [SafetyStrengthMap, !Ref SafetyThresholdPreset, Strength]
+            OutputStrength: !FindInMap [SafetyStrengthMap, !Ref SafetyThresholdPreset, Strength]
+          - Type: VIOLENCE
+            InputStrength: !FindInMap [SafetyStrengthMap, !Ref SafetyThresholdPreset, Strength]
+            OutputStrength: !FindInMap [SafetyStrengthMap, !Ref SafetyThresholdPreset, Strength]
+          - Type: SELF_HARM
+            InputStrength: !FindInMap [SafetyStrengthMap, !Ref SafetyThresholdPreset, Strength]
+            OutputStrength: !FindInMap [SafetyStrengthMap, !Ref SafetyThresholdPreset, Strength]
+          - Type: PROMPT_ATTACK
+            InputStrength: !FindInMap [SafetyStrengthMap, !Ref SafetyThresholdPreset, Strength]
+            OutputStrength: !FindInMap [SafetyStrengthMap, !Ref SafetyThresholdPreset, Strength]
+      SensitiveInformationPolicyConfig:
+        PiiEntitiesConfig:
+          - Type: EMAIL
+            Action: !If [RedactPII, ANONYMIZE, BLOCK]
+          - Type: PHONE
+            Action: !If [RedactPII, ANONYMIZE, BLOCK]
+      TopicPolicyConfig:
+        TopicsConfig:
+          - !If [HasDeniedTopic1, { Type: DENY, Text: !Ref DeniedTopic1 }, !Ref AWS::NoValue]
+          - !If [HasDeniedTopic2, { Type: DENY, Text: !Ref DeniedTopic2 }, !Ref AWS::NoValue]
+          - !If [HasDeniedTopic3, { Type: DENY, Text: !Ref DeniedTopic3 }, !Ref AWS::NoValue]
+      WordPolicyConfig:
+        WordsConfig:
+          - !If [HasBlockedWord1, { Text: !Ref BlockedWord1, Action: BLOCK }, !Ref AWS::NoValue]
+          - !If [HasBlockedWord2, { Text: !Ref BlockedWord2, Action: BLOCK }, !Ref AWS::NoValue]
+          - !If [HasBlockedWord3, { Text: !Ref BlockedWord3, Action: BLOCK }, !Ref AWS::NoValue]
+      RegexesConfig:
+        Regexes:
+          - !If [HasRegex1, { Name: !Ref BlockedRegexName1, Pattern: !Ref BlockedRegexPattern1, Action: BLOCK }, !Ref AWS::NoValue]
+          - !If [HasRegex2, { Name: !Ref BlockedRegexName2, Pattern: !Ref BlockedRegexPattern2, Action: BLOCK }, !Ref AWS::NoValue]
+          - !If [HasRegex3, { Name: !Ref BlockedRegexName3, Pattern: !Ref BlockedRegexPattern3, Action: BLOCK }, !Ref AWS::NoValue]
+
+  GuardrailVersion:
+    Type: AWS::Bedrock::GuardrailVersion
+    Properties:
+      Description: !Sub Initial published version for ${Environment}
+      GuardrailIdentifier: !Ref Guardrail
+
+Outputs:
+  GuardrailIdentifier:
+    Description: Identifier of the created guardrail
+    Value: !Ref Guardrail
+  GuardrailVersion:
+    Description: Published version identifier of the created guardrail
+    Value: !Ref GuardrailVersion
+
